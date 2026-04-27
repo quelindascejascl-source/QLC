@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Que Lindas Cejas — Calculadora de Traslado</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --rose: #c8748a;
+    --rose-light: #f5e0e6;
+    --rose-dark: #8a3f55;
+    --cream: #fdf8f5;
+    --brown: #3d2b2b;
+    --brown-light: #6b4c4c;
+    --gold: #c9a96e;
+    --gray: #f0ebe8;
+    --text: #2d1f1f;
+    --muted: #9b7d7d;
+  }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--cream);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* HEADER */
+  header {
+    text-align: center;
+    padding: 3rem 1.5rem 2rem;
+    position: relative;
+  }
+  .header-deco {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-bottom: 0.75rem;
+  }
+  .header-deco span {
+    display: block;
+    height: 1px;
+    width: 50px;
+    background: var(--gold);
+  }
+  .header-deco svg { fill: var(--gold); }
+  h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(2rem, 6vw, 3rem);
+    color: var(--brown);
+    line-height: 1.15;
+    letter-spacing: -0.5px;
+  }
+  h1 em {
+    font-style: italic;
+    color: var(--rose);
+  }
+  .subtitle {
+    margin-top: 0.5rem;
+    font-size: 0.9rem;
+    color: var(--muted);
+    font-weight: 300;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  /* CARD */
+  .card {
+    background: #fff;
+    border-radius: 20px;
+    box-shadow: 0 4px 40px rgba(200,116,138,0.08);
+    max-width: 700px;
+    margin: 0 auto 2rem;
+    padding: 2rem;
+  }
+
+  .section-label {
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--rose);
+    margin-bottom: 0.75rem;
+  }
+
+  /* INPUT */
+  .input-wrap {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 0.5rem;
+  }
+  input[type="text"] {
+    flex: 1;
+    padding: 0.85rem 1.1rem;
+    border: 1.5px solid #e8d8dc;
+    border-radius: 12px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.95rem;
+    color: var(--text);
+    background: var(--cream);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  input[type="text"]:focus { border-color: var(--rose); }
+  input[type="text"]::placeholder { color: #c4a8af; }
+
+  button#buscar {
+    padding: 0.85rem 1.4rem;
+    background: var(--rose);
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.1s;
+    white-space: nowrap;
+  }
+  button#buscar:hover { background: var(--rose-dark); }
+  button#buscar:active { transform: scale(0.97); }
+
+  .input-hint {
+    font-size: 0.78rem;
+    color: var(--muted);
+    margin-bottom: 1.5rem;
+  }
+
+  /* MAP */
+  #map {
+    width: 100%;
+    height: 320px;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1.5px solid #f0dde3;
+    margin-bottom: 1.5rem;
+  }
+
+  /* RESULT */
+  #resultado {
+    display: none;
+    animation: fadeUp 0.4s ease;
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .result-inner {
+    border-radius: 14px;
+    padding: 1.4rem 1.6rem;
+    display: flex;
+    align-items: center;
+    gap: 1.2rem;
+  }
+  .result-inner.verde  { background: #f0faf4; border: 1.5px solid #a8d8b8; }
+  .result-inner.amarillo { background: #fffbf0; border: 1.5px solid #e8d090; }
+  .result-inner.rojo   { background: #fff5f7; border: 1.5px solid #f0b8c4; }
+  .result-inner.fuera  { background: #f7f7f7; border: 1.5px solid #ddd; }
+
+  .result-icon {
+    font-size: 2rem;
+    flex-shrink: 0;
+  }
+  .result-text {}
+  .result-comuna {
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin-bottom: 2px;
+  }
+  .result-price {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.9rem;
+    font-weight: 600;
+    line-height: 1;
+  }
+  .result-inner.verde  .result-price { color: #2d7a4f; }
+  .result-inner.amarillo .result-price { color: #7a5c1a; }
+  .result-inner.rojo   .result-price { color: var(--rose-dark); }
+  .result-inner.fuera  .result-price { color: #888; font-size: 1.1rem; }
+  .result-desc {
+    font-size: 0.82rem;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+
+  /* LEGEND */
+  .legend {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-top: 1.5rem;
+  }
+  .legend-item {
+    border-radius: 12px;
+    padding: 0.9rem 0.75rem;
+    text-align: center;
+  }
+  .legend-item.l1 { background: #eef6ff; border: 1px solid #b8d4f0; }
+  .legend-item.l2 { background: #fffbf0; border: 1px solid #e8d090; }
+  .legend-item.l3 { background: #fff5f7; border: 1px solid #f0b8c4; }
+  .legend-item .l-price {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.15rem;
+    font-weight: 600;
+    margin-bottom: 2px;
+  }
+  .legend-item.l1 .l-price { color: #1a5fa8; }
+  .legend-item.l2 .l-price { color: #7a5c1a; }
+  .legend-item.l3 .l-price { color: var(--rose-dark); }
+  .legend-item .l-km {
+    font-size: 0.72rem;
+    color: var(--muted);
+  }
+  .legend-item .l-comunas {
+    font-size: 0.68rem;
+    color: var(--muted);
+    margin-top: 4px;
+    line-height: 1.4;
+  }
+
+  /* FOOTER */
+  footer {
+    text-align: center;
+    padding: 1.5rem 1rem 2.5rem;
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+  footer a { color: var(--rose); text-decoration: none; }
+
+  /* Leaflet popup */
+  .leaflet-popup-content-wrapper {
+    border-radius: 12px !important;
+    font-family: 'DM Sans', sans-serif !important;
+  }
+
+  @media (max-width: 500px) {
+    .card { padding: 1.25rem; border-radius: 16px; }
+    .legend { grid-template-columns: 1fr; }
+    .input-wrap { flex-direction: column; }
+    button#buscar { width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-deco">
+    <span></span>
+    <svg width="18" height="18" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14H9V8h2v8zm4 0h-2V8h2v8z"/></svg>
+    <span></span>
+  </div>
+  <h1>Que <em>Lindas</em> Cejas</h1>
+  <p class="subtitle">Calculadora de traslado a domicilio</p>
+</header>
+
+<div style="padding: 0 1rem;">
+  <div class="card">
+    <p class="section-label">¿Dónde estás?</p>
+    <div class="input-wrap">
+      <input type="text" id="direccion" placeholder="Ej: Av. Irarrázaval 1234, Ñuñoa" autocomplete="off"/>
+      <button id="buscar" onclick="calcular()">Calcular →</button>
+    </div>
+    <p class="input-hint">Escribe tu dirección en Santiago y te mostramos el costo de traslado.</p>
+
+    <div id="map"></div>
+
+    <div id="resultado"></div>
+
+    <div class="legend">
+      <div class="legend-item l1">
+        <div class="l-price">$4.000</div>
+        <div class="l-km">hasta 4 km</div>
+        <div class="l-comunas">Santiago · Est. Central · San Miguel · Q. Normal · Independencia · PAC · S. Joaquín · Lo Espejo · La Cisterna · S. Ramón</div>
+      </div>
+      <div class="legend-item l2">
+        <div class="l-price">$5.000</div>
+        <div class="l-km">4 a 8 km</div>
+        <div class="l-comunas">Recoleta · Providencia · Ñuñoa · Conchalí · Renca · Cerro Navia · Lo Prado · Cerrillos · La Granja · El Bosque · Macúl</div>
+      </div>
+      <div class="legend-item l3">
+        <div class="l-price">$6.000</div>
+        <div class="l-km">8 a 12 km</div>
+        <div class="l-comunas">Las Condes · La Reina · Peñalolén · Vitacura · Lo Barnechea · Huechuraba · Pudahuel · Maipú · La Florida · La Pintana · S. Bernardo · Puente Alto</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <a href="https://wa.me/56900000000" target="_blank">Contáctanos por WhatsApp</a>
+</footer>
+
+<script>
+const ORIGIN = { lat: -33.44938, lng: -70.633438 };
+
+// Comunas con tarifa
+const COMUNAS = {
+  'Santiago': 4000, 'Estación Central': 4000, 'San Miguel': 4000,
+  'Quinta Normal': 4000, 'Independencia': 4000, 'Pedro Aguirre Cerda': 4000,
+  'San Joaquín': 4000, 'Lo Espejo': 4000, 'La Cisterna': 4000, 'San Ramón': 4000,
+  'Recoleta': 5000, 'Providencia': 5000, 'Ñuñoa': 5000, 'Conchalí': 5000,
+  'Renca': 5000, 'Cerro Navia': 5000, 'Lo Prado': 5000, 'Cerrillos': 5000,
+  'La Granja': 5000, 'El Bosque': 5000, 'Macúl': 5000,
+  'Las Condes': 6000, 'La Reina': 6000, 'Peñalolén': 6000, 'Vitacura': 6000,
+  'Lo Barnechea': 6000, 'Huechuraba': 6000, 'Pudahuel': 6000, 'Maipú': 6000,
+  'La Florida': 6000, 'La Pintana': 6000, 'San Bernardo': 6000, 'Puente Alto': 6000,
+  'Quilicura': 6000, 'Padre Hurtado': 6000
+};
+
+// Init map
+const map = L.map('map', { zoomControl: true, scrollWheelZoom: false })
+  .setView([-33.44938, -70.633438], 12);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '© OpenStreetMap',
+  maxZoom: 18
+}).addTo(map);
+
+// Radios
+L.circle([ORIGIN.lat, ORIGIN.lng], { radius: 4000, color: '#3B82F6', fillColor: '#3B82F6', fillOpacity: 0.08, weight: 2, dashArray: '6,5' }).addTo(map);
+L.circle([ORIGIN.lat, ORIGIN.lng], { radius: 8000, color: '#EAB308', fillColor: '#EAB308', fillOpacity: 0.07, weight: 2, dashArray: '6,5' }).addTo(map);
+L.circle([ORIGIN.lat, ORIGIN.lng], { radius: 12000, color: '#EF4444', fillColor: '#EF4444', fillOpacity: 0.06, weight: 2, dashArray: '6,5' }).addTo(map);
+
+// Origen marker
+const originIcon = L.divIcon({
+  html: '<div style="width:14px;height:14px;background:#c8748a;border:3px solid #fff;border-radius:50%;box-shadow:0 2px 6px rgba(0,0,0,0.3);"></div>',
+  className: '', iconAnchor: [7,7]
+});
+L.marker([ORIGIN.lat, ORIGIN.lng], { icon: originIcon })
+  .addTo(map)
+  .bindPopup('<b>Que Lindas Cejas</b><br>Estación Central');
+
+let clientMarker = null;
+
+function haversineKm(lat1, lng1, lat2, lng2) {
+  const R = 6371;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLng = (lng2 - lng1) * Math.PI / 180;
+  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)**2;
+  return R * 2 * Math.asin(Math.sqrt(a));
+}
+
+async function calcular() {
+  const dir = document.getElementById('direccion').value.trim();
+  if (!dir) return;
+
+  const btn = document.getElementById('buscar');
+  btn.textContent = 'Buscando...';
+  btn.disabled = true;
+
+  try {
+    const query = encodeURIComponent(dir + ', Santiago, Chile');
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?q=${query}&format=json&limit=1&countrycodes=cl`);
+    const data = await res.json();
+
+    if (!data.length) {
+      mostrarResultado('fuera', '🔍', 'Dirección no encontrada', 'Intenta ser más específica, por ejemplo: Av. Irarrázaval 1234, Ñuñoa');
+      btn.textContent = 'Calcular →';
+      btn.disabled = false;
+      return;
+    }
+
+    const { lat, lon, display_name, address } = data[0];
+    const clientLat = parseFloat(lat), clientLng = parseFloat(lon);
+    const distKm = haversineKm(ORIGIN.lat, ORIGIN.lng, clientLat, clientLng);
+
+    // Tarifa según distancia real (igual que los círculos del mapa)
+    let tarifa = null;
+    if (distKm <= 4)       { tarifa = 4000; }
+    else if (distKm <= 8)  { tarifa = 5000; }
+    else if (distKm <= 12) { tarifa = 6000; }
+
+    // Nombre de la comuna para mostrar (solo informativo)
+    const comunaMatch = address?.suburb || address?.city_district || address?.town || address?.city || '';
+
+    // Mover mapa
+    if (clientMarker) map.removeLayer(clientMarker);
+    const clientIcon = L.divIcon({
+      html: `<div style="width:16px;height:16px;background:${tarifa===4000?'#3B82F6':tarifa===5000?'#EAB308':'#EF4444'};border:3px solid #fff;border-radius:50%;box-shadow:0 2px 6px rgba(0,0,0,0.35);"></div>`,
+      className: '', iconAnchor: [8,8]
+    });
+    clientMarker = L.marker([clientLat, clientLng], { icon: clientIcon })
+      .addTo(map)
+      .bindPopup(`<b>Tu dirección</b><br>${distKm.toFixed(1)} km del origen`)
+      .openPopup();
+    map.fitBounds([[ORIGIN.lat, ORIGIN.lng],[clientLat, clientLng]], { padding: [50,50] });
+
+    if (tarifa) {
+      const clases = { 4000: 'verde', 5000: 'amarillo', 6000: 'rojo' };
+      const iconos = { 4000: '🌸', 5000: '✨', 6000: '🚗' };
+      const zonas = { 4000: 'zona azul (hasta 4 km)', 5000: 'zona amarilla (4 a 8 km)', 6000: 'zona roja (8 a 12 km)' };
+      mostrarResultado(
+        clases[tarifa],
+        iconos[tarifa],
+        `$${tarifa.toLocaleString('es-CL')} CLP`,
+        `${comunaMatch ? comunaMatch + ' · ' : ''}${zonas[tarifa]} · ${distKm.toFixed(2)} km del origen`
+      );
+    } else {
+      mostrarResultado('fuera', '📍', 'Fuera de cobertura', `Tu dirección queda a ${distKm.toFixed(2)} km. Solo cubrimos hasta 12 km desde el origen.`);
+    }
+
+  } catch(e) {
+    mostrarResultado('fuera', '⚠️', 'Error de conexión', 'Por favor intenta nuevamente.');
+  }
+
+  btn.textContent = 'Calcular →';
+  btn.disabled = false;
+}
+
+function mostrarResultado(tipo, icono, precio, desc) {
+  const el = document.getElementById('resultado');
+  el.style.display = 'block';
+  el.innerHTML = `
+    <div class="result-inner ${tipo}">
+      <div class="result-icon">${icono}</div>
+      <div class="result-text">
+        <div class="result-comuna">Costo de traslado estimado</div>
+        <div class="result-price">${precio}</div>
+        <div class="result-desc">${desc}</div>
+      </div>
+    </div>
+  `;
+  el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+// Enter key
+document.getElementById('direccion').addEventListener('keydown', e => {
+  if (e.key === 'Enter') calcular();
+});
+</script>
+</body>
+</html>
